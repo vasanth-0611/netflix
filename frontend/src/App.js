@@ -1,54 +1,134 @@
-import { useEffect } from "react";
-import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import './App.css';
+import Header from './components/Header';
+import Hero from './components/Hero';
+import MovieRow from './components/MovieRow';
+import TrailerModal from './components/TrailerModal';
+import Footer from './components/Footer';
+import { Toaster } from './components/ui/toaster';
+import { useToast } from './hooks/use-toast';
+import { 
+  mockCategories, 
+  featuredContent, 
+  mockProfiles,
+  mockMovies 
+} from './components/MockData';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const NetflixHome = () => {
+  const [currentProfile, setCurrentProfile] = useState(mockProfiles[0]);
+  const [selectedMovie, setSelectedMovie] = useState(null);
+  const [isTrailerOpen, setIsTrailerOpen] = useState(false);
+  const [filteredMovies, setFilteredMovies] = useState(mockMovies);
+  const [myList, setMyList] = useState([]);
+  const { toast } = useToast();
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+  const handleSearch = (query) => {
+    if (!query.trim()) {
+      setFilteredMovies(mockMovies);
+      return;
+    }
+    
+    const filtered = mockMovies.filter(movie =>
+      movie.title.toLowerCase().includes(query.toLowerCase()) ||
+      movie.description.toLowerCase().includes(query.toLowerCase()) ||
+      movie.genre.toLowerCase().includes(query.toLowerCase())
+    );
+    setFilteredMovies(filtered);
+  };
+
+  const handlePlayTrailer = (movie) => {
+    setSelectedMovie(movie);
+    setIsTrailerOpen(true);
+  };
+
+  const handleAddToList = (movie) => {
+    if (myList.some(item => item.id === movie.id)) {
+      setMyList(myList.filter(item => item.id !== movie.id));
+      toast({
+        title: "Removed from My List",
+        description: `${movie.title} has been removed from your list.`,
+      });
+    } else {
+      setMyList([...myList, movie]);
+      toast({
+        title: "Added to My List",
+        description: `${movie.title} has been added to your list.`,
+      });
     }
   };
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+  const getFilteredCategories = () => {
+    if (filteredMovies.length === mockMovies.length) {
+      return mockCategories;
+    }
+    
+    return [{
+      id: 'search-results',
+      title: 'Search Results',
+      movies: filteredMovies
+    }];
+  };
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <div className="bg-black min-h-screen">
+      <Header 
+        onSearch={handleSearch}
+        currentProfile={currentProfile}
+        onProfileChange={setCurrentProfile}
+      />
+      
+      {/* Hero Section */}
+      <Hero 
+        content={featuredContent}
+        onPlayTrailer={handlePlayTrailer}
+      />
+      
+      {/* Movie Rows */}
+      <div className="relative z-10 -mt-32">
+        {getFilteredCategories().map((category) => (
+          <MovieRow
+            key={category.id}
+            title={category.title}
+            movies={category.movies}
+            onPlayTrailer={handlePlayTrailer}
+            onAddToList={handleAddToList}
+          />
+        ))}
+        
+        {/* My List Row */}
+        {myList.length > 0 && (
+          <MovieRow
+            title="My List"
+            movies={myList}
+            onPlayTrailer={handlePlayTrailer}
+            onAddToList={handleAddToList}
+          />
+        )}
+      </div>
+      
+      <Footer />
+      
+      {/* Trailer Modal */}
+      <TrailerModal
+        isOpen={isTrailerOpen}
+        onClose={() => setIsTrailerOpen(false)}
+        movie={selectedMovie}
+      />
+      
+      <Toaster />
     </div>
   );
 };
 
-function App() {
+const App = () => {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<NetflixHome />} />
+      </Routes>
+    </BrowserRouter>
   );
-}
+};
 
 export default App;
